@@ -1,6 +1,6 @@
 module example.invalid/dedicatedcloud/toolchain/gotools
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	github.com/securego/gosec/v2/cmd/gosec
