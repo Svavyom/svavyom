@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"example.invalid/dedicatedcloud/backend/internal/hypervisor"
@@ -126,16 +127,51 @@ func (h *Host) Save(st State) error {
 	if err != nil {
 		return err
 	}
-	tmp := h.path() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	f, err := os.CreateTemp(h.Dir, "simhost-*.tmp") // 0600, and a name no other process writes to
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, h.path())
+	_, err = f.Write(b)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), h.path())
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+	}
+	return err
+}
+
+// lock serialises changes between processes: the simulated helper is one process per request and several run at once, so the mutex alone would let two of
+// them read the same state and the later one drop the earlier one's change. The kernel releases it when a holder dies, so a killed helper blocks nobody.
+func (h *Host) lock() (release func(), err error) {
+	f, err := os.OpenFile(h.path()+".lock", os.O_CREATE|os.O_RDWR, 0o600) // #nosec G304 -- test-only state directory
+	if err != nil {
+		return nil, err
+	}
+	for {
+		err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX) // #nosec G115 -- fd fits int
+		if !errors.Is(err, syscall.EINTR) {
+			break
+		}
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return func() { _ = f.Close() }, nil // closing the only descriptor drops the lock
 }
 
 func (h *Host) update(fn func(*State) error) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	release, err := h.lock()
+	if err != nil {
+		return err
+	}
+	defer release()
 	st := h.Load()
 	if err := fn(&st); err != nil {
 		return err
