@@ -1,10 +1,11 @@
 # Changelog
 
-What changed in each release, in words an operator can use. The version is in `VERSION` and in `svavyom-ctl version`. Releases from **0.1.0-preview.16** are signed with the maintainer's Ed25519 key (fingerprint `247e9193c933b6fa`, `ci/sign/README.md`); earlier ones are not. An upgrade across a database change can only be rolled back with the pre-upgrade database copy (`INSTALLING.md`, section 5): the entries that say "database" below are those.
+What changed in each release, in words an operator can use. The version is in `VERSION` and in `svavyom-ctl version`. Releases from **0.1.0-rc.2** are signed with the maintainer's Ed25519 key (fingerprint `40883cc3cc9182ca`, `ci/sign/README.md`); earlier published ones are not. An upgrade across a database change can only be rolled back with the pre-upgrade database copy (`INSTALLING.md`, section 5): the entries that say "database" below are those.
 
 ## 0.1.0-rc.2 (2026-12-27) — the first published release candidate
 The same product as 0.1.0-rc.1, rebuilt with a corrected Go toolchain. 0.1.0-rc.1 was built and signed but never published.
 * **Security:** the Go toolchain moves from 1.27.4 to 1.27.5, which fixes four advisories in Go's standard library that affect code Svavyom uses: GO-2026-7038 (`encoding/json`), GO-2026-7049, GO-2026-7051 and GO-2026-7052 (`net/http`).
+* **New signing key:** fingerprint `40883cc3cc9182ca`. The previous key (`247e9193c933b6fa`) is retired because its passphrase was lost; it is not known to be exposed, and no published release was signed with it. Give `install` and `upgrade` the new `release-signing-key.pub`.
 * No feature and no database change since 0.1.0-rc.1. Coming from a preview, everything under 0.1.0-rc.1 below applies, including its database change.
 
 ## 0.1.0-rc.1 (2026-11-22) — the first release candidate, not published
