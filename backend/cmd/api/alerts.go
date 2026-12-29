@@ -28,9 +28,10 @@ const recentOpWindow = 10 * time.Minute
 
 // alertSources are the facts the alert rules look at, each a function so a source that is not configured is simply absent.
 type alertSources struct {
-	HostID      string
-	PoolFree    func(ctx context.Context) (percent int, ok bool)
-	BackupFree  func(ctx context.Context) (percent int, ok bool)
+	HostID string
+	// StorageFree returns the free percentage of the pool and of the backup store, nil for one that is not known. It is ONE source for both: every answer
+	// costs a helper process and a libvirt connection, so a pass asks once.
+	StorageFree func(ctx context.Context) (pool, backup *int)
 	HostMemUsed func(ctx context.Context) (percent int, ok bool)
 	VMs         hypervisor.Reader
 	Ops         operation.Store
@@ -56,15 +57,8 @@ func (s alertSources) gather(ctx context.Context) alerts.Inputs {
 		now = s.Now
 	}
 	in := alerts.Inputs{HostID: s.HostID}
-	if s.PoolFree != nil {
-		if p, ok := s.PoolFree(ctx); ok {
-			in.PoolFreePercent = &p
-		}
-	}
-	if s.BackupFree != nil {
-		if p, ok := s.BackupFree(ctx); ok {
-			in.BackupStoreFreePercent = &p
-		}
+	if s.StorageFree != nil {
+		in.PoolFreePercent, in.BackupStoreFreePercent = s.StorageFree(ctx)
 	}
 	if s.HostMemUsed != nil {
 		if p, ok := s.HostMemUsed(ctx); ok {
@@ -322,26 +316,7 @@ func startAlerts(ctx context.Context, stderr io.Writer, deps *api.Deps, engine *
 		src.Uptime = hostUptime
 	}
 	if cr := deps.Creation; cr != nil && cr.Stats != nil {
-		stats := func(c context.Context) (api.StorageStats, bool) {
-			c2, cancel := context.WithTimeout(c, 10*time.Second)
-			defer cancel()
-			st, err := cr.Stats(c2)
-			return st, err == nil
-		}
-		src.PoolFree = func(c context.Context) (int, bool) {
-			st, ok := stats(c)
-			if !ok || st.PoolCapacity <= 0 {
-				return 0, false
-			}
-			return int(st.PoolAvailable * 100 / st.PoolCapacity), true
-		}
-		src.BackupFree = func(c context.Context) (int, bool) {
-			st, ok := stats(c)
-			if !ok || !st.BackupsKnown || st.BackupTotal <= 0 {
-				return 0, false
-			}
-			return int(st.BackupFree * 100 / st.BackupTotal), true
-		}
+		src.StorageFree = storageFree(cr.Stats)
 	}
 	if deps.Usage != nil {
 		src.HostMemUsed = func(c context.Context) (int, bool) {
@@ -367,6 +342,27 @@ func startAlerts(ctx context.Context, stderr io.Writer, deps *api.Deps, engine *
 	}
 	loop := &alertLoop{Engine: engine, Evaluator: &alerts.Evaluator{Thresholds: th}, Sources: src, Notify: notify, Log: stderr}
 	go loop.run(ctx)
+}
+
+// storageFree turns one reading of the storage figures into the two percentages the rules look at.
+func storageFree(stats func(context.Context) (api.StorageStats, error)) func(context.Context) (pool, backup *int) {
+	return func(c context.Context) (pool, backup *int) {
+		c, cancel := context.WithTimeout(c, 10*time.Second)
+		defer cancel()
+		st, err := stats(c)
+		if err != nil {
+			return nil, nil
+		}
+		if st.PoolCapacity > 0 {
+			p := int(st.PoolAvailable * 100 / st.PoolCapacity)
+			pool = &p
+		}
+		if st.BackupsKnown && st.BackupTotal > 0 {
+			p := int(st.BackupFree * 100 / st.BackupTotal)
+			backup = &p
+		}
+		return pool, backup
+	}
 }
 
 // domainSource lists the host's domains for the boot policy syncer, from the read-only agent.

@@ -16,25 +16,29 @@ import (
 	"example.invalid/dedicatedcloud/backend/internal/provision"
 )
 
-func main() {
+func main() { os.Exit(run()) }
+
+// run returns the exit status instead of exiting, so that the libvirt connection is closed first: os.Exit skips deferred calls, and libvirtd logs an
+// error for every connection that just disappears.
+func run() int {
 	cfgPath := flag.String("config", "", "provisioning configuration")
 	insecure := flag.Bool("insecure-dev-single-identity", false, "DEVELOPMENT/TEST ONLY: accept trust anchors owned by the current identity")
 	flag.Parse()
 	if os.Geteuid() == 0 {
-		os.Exit(2) // never as root
+		return 2 // never as root
 	}
 	cfg, err := provision.LoadConfig(*cfgPath)
 	if err != nil {
-		os.Exit(2)
+		return 2
 	}
 	pol, err := cfg.TrustPolicy(*insecure)
 	if err != nil {
-		os.Exit(2)
+		return 2
 	}
 	ops, err := libvirtmut.Open(cfg.LibvirtURI)
 	if err != nil {
-		os.Exit(2)
+		return 2
 	}
 	defer ops.Close()
-	os.Exit(mutagent.RunHelper(context.Background(), os.Stdin, os.Stdout, ops, cfg, pol, faultHook()))
+	return mutagent.RunHelper(context.Background(), os.Stdin, os.Stdout, ops, cfg, pol, faultHook())
 }
