@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"example.invalid/dedicatedcloud/backend/internal/api"
 	"example.invalid/dedicatedcloud/backend/internal/operation"
 )
 
@@ -45,5 +47,28 @@ func TestExhaustedOperationsAreThoseOutOfAttempts(t *testing.T) {
 	in := alertSources{Ops: s, MaxAttempts: 3}.gather(context.Background())
 	if len(in.ExhaustedOps) != 1 || in.ExhaustedOps[0].ID != "stuck" {
 		t.Fatalf("%+v", in.ExhaustedOps)
+	}
+}
+
+// Every reading of the storage figures starts a helper process that opens a libvirt connection, so one pass of the rules takes one reading (two were seen
+// every 30 seconds on idle hosts).
+func TestOnePassReadsTheStorageFiguresOnce(t *testing.T) {
+	calls := 0
+	st, err := api.StorageStats{PoolCapacity: 200, PoolAvailable: 50, BackupsKnown: true, BackupTotal: 1000, BackupFree: 100}, error(nil)
+	src := alertSources{StorageFree: storageFree(func(context.Context) (api.StorageStats, error) { calls++; return st, err })}
+	in := src.gather(context.Background())
+	if calls != 1 {
+		t.Errorf("one pass read the storage figures %d times, want 1", calls)
+	}
+	if in.PoolFreePercent == nil || *in.PoolFreePercent != 25 || in.BackupStoreFreePercent == nil || *in.BackupStoreFreePercent != 10 {
+		t.Errorf("pool %v, backup %v; want 25 and 10", in.PoolFreePercent, in.BackupStoreFreePercent)
+	}
+	st.BackupsKnown = false
+	if in = src.gather(context.Background()); in.PoolFreePercent == nil || in.BackupStoreFreePercent != nil {
+		t.Error("an unknown backup store must not hide the pool, nor be reported")
+	}
+	err = errors.New("unavailable")
+	if in = src.gather(context.Background()); in.PoolFreePercent != nil || in.BackupStoreFreePercent != nil {
+		t.Error("a failed reading must report nothing")
 	}
 }

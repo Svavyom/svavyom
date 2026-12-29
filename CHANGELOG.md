@@ -2,6 +2,9 @@
 
 What changed in each release, in words an operator can use. The version is in `VERSION` and in `svavyom-ctl version`. Releases from **0.1.0-rc.2** are signed with the maintainer's Ed25519 key (fingerprint `40883cc3cc9182ca`, `ci/sign/README.md`); earlier published ones are not. An upgrade across a database change can only be rolled back with the pre-upgrade database copy (`INSTALLING.md`, section 5): the entries that say "database" below are those.
 
+## Unreleased
+* **Quieter on an idle host.** The alert check read the storage figures twice every 30 seconds, and each reading starts a short-lived `mutation-helper`; it now reads them once. The helper also closes its libvirt connection properly, so libvirt's log no longer gets an "End of file while reading data" error for every request. Both were harmless.
+
 ## 0.1.0-rc.2 (2026-12-27) — the first published release candidate
 The same product as 0.1.0-rc.1, rebuilt with a corrected Go toolchain. 0.1.0-rc.1 was built and signed but never published.
 * **Security:** the Go toolchain moves from 1.27.4 to 1.27.5, which fixes four advisories in Go's standard library that affect code Svavyom uses: GO-2026-7038 (`encoding/json`), GO-2026-7049, GO-2026-7051 and GO-2026-7052 (`net/http`).
