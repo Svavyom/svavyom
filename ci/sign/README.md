@@ -1,14 +1,14 @@
 # Release signing
 
-Svavyom releases are signed with an **Ed25519** key, named `dbscodesignkey`. The private key is held offline by the maintainer and is never on a server. The public key is `release-signing-key.pub` in this directory and is repeated in the release notes.
+Svavyom releases are signed with an **Ed25519** key. The private key is held offline by the maintainer and is never on a server. The public key is `release-signing-key.pub` in this directory and is repeated in the release notes.
 
 ```
 -----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAQHNxmclfJBcP/YTreCAhs/eFDZzlOsRblUnAd8vJLUU=
+MCowBQYDK2VwAyEANFz35EkVClslFCs15fUnCcGo0tQbJRVGDIl3a63TphI=
 -----END PUBLIC KEY-----
 ```
 
-**Fingerprint:** `247e9193c933b6fa` (the first 16 hex digits of the SHA-256 of the DER form of the public key; `SIGNING-INFO.json` of a signed release names the same value).
+**Fingerprint:** `40883cc3cc9182ca` (the first 16 hex digits of the SHA-256 of the DER form of the public key; `SIGNING-INFO.json` of a signed release names the same value).
 
 Check it yourself before you trust it: `openssl pkey -pubin -in release-signing-key.pub -pubout -outform DER | sha256sum | cut -c1-16`. A key that arrives beside a release proves nothing: compare the fingerprint with the one in the project's README and release notes, obtained from a place you trust.
 
@@ -34,4 +34,5 @@ done
 Say so in the release notes, make a new key, publish its fingerprint beside the old one and sign the next release with the new key; users who verify must be told to trust the new fingerprint through a channel they trust. There is no automatic revocation in a preview release.
 
 ## Retired keys
+* `247e9193c933b6fa` signed the builds 0.1.0-preview.16 to 0.1.0-rc.1, none of which was published as a release. Its passphrase was lost; the key is not known to be exposed. It was retired on 2026-12-27 and replaced by `40883cc3cc9182ca`, which signs releases from 0.1.0-rc.2. Do not trust a later release that names it.
 * `a4671940514c19a7` was published in preview builds but never signed a release; its passphrase was lost on 2026-11-08 and it is retired. Do not trust a signature that names it.

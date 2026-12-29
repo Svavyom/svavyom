@@ -3,7 +3,7 @@
 **Svavyom is a Development Preview / Pre-Alpha.** One host, **Ubuntu 24.04 LTS, x86_64, KVM, libvirt `qemu:///system`**. Use it to evaluate and for non-critical work; read [Known limitations](https://docs.svavyom.com/known-limitations/) first. The installer is `svavyom-ctl`; **every command that changes the host prints its plan and changes nothing until you add `--apply`.**
 
 ## 1. Get the release and check it
-From the project's releases page download the archive `svavyom-<version>.tar.gz` and its `SHA256SUMS`. Releases from 0.1.0-preview.16 are **signed** (earlier ones are not). Whatever its signature, first check the files against the checksums, and obtain those over a channel you trust (the release page and, ideally, a second source):
+From the project's releases page download the archive `svavyom-<version>.tar.gz` and its `SHA256SUMS`. Releases from 0.1.0-rc.2 are **signed** (earlier published ones are not). Whatever its signature, first check the files against the checksums, and obtain those over a channel you trust (the release page and, ideally, a second source):
 ```
 tar xzf svavyom-<version>.tar.gz && cd svavyom-<version>
 sha256sum -c SHA256SUMS                               # every file, nothing unlisted
